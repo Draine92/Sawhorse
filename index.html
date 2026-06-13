@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sawhorse — Lumber Workshop</title>
+<style>
+  :root{
+    --pine:#e8d9b8; --pine-dark:#c9b083; --grain:#a9854f;
+    --ink:#2a2018; --ink-soft:#6b5d4a; --paper:#f5efe2;
+    --rust:#a8442a; --sage:#5f6f4e; --line:#d8ccb0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Helvetica Neue",Arial,sans-serif;background:var(--paper);color:var(--ink);
+    display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+  header{display:flex;align-items:baseline;gap:16px;padding:12px 22px;border-bottom:2px solid var(--ink);flex-shrink:0;}
+  header h1{font-family:"Courier New",monospace;font-size:22px;font-weight:700;letter-spacing:-.5px;text-transform:uppercase;}
+  header h1 .mark{color:var(--rust)}
+  header .tag{font-size:12px;color:var(--ink-soft);font-style:italic}
+  .stage{display:flex;flex:1;min-height:0}
+  aside{width:284px;flex-shrink:0;border-right:2px solid var(--ink);background:var(--pine);overflow-y:auto;padding:16px;}
+  .panel-title{font-family:"Courier New",monospace;font-size:11px;font-weight:700;text-transform:uppercase;
+    letter-spacing:1.5px;color:var(--ink-soft);margin:18px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--grain);}
+  .panel-title:first-child{margin-top:0}
+  .field{margin-bottom:11px}
+  .field label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;}
+  .field label .val{font-family:"Courier New",monospace;color:var(--rust)}
+  input[type=range]{width:100%;accent-color:var(--rust);cursor:pointer}
+  select,input[type=number]{width:100%;padding:7px;border:1.5px solid var(--ink);background:var(--paper);
+    font-family:inherit;font-size:13px;border-radius:2px;}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .btn{width:100%;padding:10px;border:1.5px solid var(--ink);cursor:pointer;font-family:"Courier New",monospace;
+    font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1px;border-radius:2px;transition:background .1s;margin-top:6px;}
+  .btn-primary{background:var(--ink);color:var(--paper)}
+  .btn-primary:hover{background:var(--rust);border-color:var(--rust)}
+  .btn-ghost{background:var(--paper)}.btn-ghost:hover{background:var(--pine-dark)}
+  .btn-sm{padding:7px;font-size:10px;margin-top:0}
+  .stock-preview{background:var(--paper);border:1.5px dashed var(--grain);border-radius:3px;padding:10px;
+    font-size:12px;text-align:center;margin-bottom:6px;font-family:"Courier New",monospace;color:var(--ink-soft);}
+  .stock-preview b{color:var(--rust);font-size:14px}
+  #partsList{margin-top:4px}
+  .part-item{display:flex;align-items:center;gap:8px;padding:7px 8px;background:var(--paper);border:1.5px solid var(--line);
+    border-radius:2px;margin-bottom:5px;font-size:12px;cursor:pointer;}
+  .part-item:hover{border-color:var(--grain)}
+  .part-item.sel{border-color:var(--rust);background:#fbf3e8}
+  .part-item .sw{width:12px;height:12px;border:1px solid var(--ink);flex-shrink:0}
+  .part-item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .part-item .dl{background:none;border:none;cursor:pointer;color:var(--ink-soft);font-size:15px;line-height:1}
+  .part-item .dl:hover{color:var(--rust)}
+  .empty{font-size:12px;color:var(--ink-soft);font-style:italic;padding:8px 0}
+  main{flex:1;position:relative;min-width:0;background:#efe7d4}
+  #canvas-wrap{width:100%;height:100%}
+  .hint{position:absolute;bottom:14px;left:14px;font-size:11px;color:var(--ink-soft);
+    background:rgba(245,239,226,.85);padding:6px 10px;border-radius:3px;font-family:"Courier New",monospace;}
+  .toolbar{position:absolute;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:62%}
+  .tbtn{padding:7px 11px;font-size:11px;font-family:"Courier New",monospace;font-weight:700;
+    border:1.5px solid var(--ink);background:var(--paper);cursor:pointer;border-radius:2px;}
+  .tbtn.active{background:var(--ink);color:var(--paper)}
+  .tbtn:disabled{opacity:.4;cursor:not-allowed}
+  #inspector{position:absolute;top:14px;right:14px;width:222px;background:var(--paper);border:2px solid var(--ink);
+    border-radius:3px;padding:12px;display:none;}
+  #inspector.show{display:block}
+  #inspector h3{font-family:"Courier New",monospace;font-size:12px;text-transform:uppercase;letter-spacing:1px;
+    margin-bottom:10px;border-bottom:1.5px solid var(--ink);padding-bottom:6px;}
+  .insp-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:7px;}
+  .insp-row span{color:var(--ink-soft)}
+  .nudge{display:flex;gap:3px}
+  .nudge button{width:22px;height:22px;border:1px solid var(--ink);background:var(--paper);cursor:pointer;
+    font-weight:700;border-radius:2px;font-size:13px;line-height:1}
+  .nudge button:hover{background:var(--pine-dark)}
+  .insp-dim{font-family:"Courier New",monospace;color:var(--rust);font-weight:700}
+  #schematic{width:0;flex-shrink:0;background:var(--paper);overflow:hidden;border-left:2px solid var(--ink);transition:width .25s;}
+  #schematic.open{width:330px;overflow-y:auto}
+  .sch-inner{padding:18px;width:330px}
+  .sch-head{font-family:"Courier New",monospace;font-size:16px;font-weight:700;text-transform:uppercase;
+    border-bottom:2px solid var(--ink);padding-bottom:8px;}
+  .sch-sub{font-size:11px;color:var(--ink-soft);margin:4px 0 16px;font-style:italic}
+  .cut-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+  .cut-table th{text-align:left;font-family:"Courier New",monospace;font-size:10px;text-transform:uppercase;
+    letter-spacing:.5px;border-bottom:1.5px solid var(--ink);padding:5px 4px;color:var(--ink-soft);}
+  .cut-table td{padding:6px 4px;border-bottom:1px solid var(--line)}
+  .cut-table td.qty{font-family:"Courier New",monospace;font-weight:700;color:var(--rust)}
+  .cut-table .swatch{display:inline-block;width:10px;height:10px;border:1px solid var(--ink);margin-right:5px;vertical-align:middle}
+  .summary{background:var(--pine);padding:10px 12px;border-radius:3px;font-size:12px;margin-bottom:16px}
+  .summary div{display:flex;justify-content:space-between;padding:2px 0}
+  .summary b{font-family:"Courier New",monospace}
+  .sch-block h4{font-family:"Courier New",monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;
+    margin-bottom:6px;color:var(--ink-soft);}
+  .sch-block ol{padding-left:18px;font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>Saw<span class="mark">horse</span></h1>
+  <span class="tag">cut a board · place it · build anything</span>
+</header>
+
+<div class="stage">
+  <aside>
+    <div class="panel-title">Cut a board</div>
+    <div class="field">
+      <label>Stock profile</label>
+      <select id="profile">
+        <option value="1.5,3.5">2×4 (1½ × 3½)</option>
+        <option value="1.5,5.5">2×6 (1½ × 5½)</option>
+        <option value="1.5,7.25">2×8 (1½ × 7¼)</option>
+        <option value="0.75,3.5">1×4 (¾ × 3½)</option>
+        <option value="0.75,5.5">1×6 (¾ × 5½)</option>
+        <option value="0.75,11.25">1×12 (¾ × 11¼)</option>
+        <option value="1.5,1.5">2×2 (1½ × 1½)</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </div>
+    <div class="row" id="customDims" style="display:none">
+      <div class="field"><label>Thick″</label><input type="number" id="cThick" value="1.5" step="0.25" min="0.25"></div>
+      <div class="field"><label>Wide″</label><input type="number" id="cWide" value="3.5" step="0.25" min="0.5"></div>
+    </div>
+    <div class="field">
+      <label>Cut length<span class="val" id="lenVal">24″</span></label>
+      <input type="range" id="length" min="2" max="96" value="24" step="0.5">
+    </div>
+    <div class="stock-preview" id="stockPrev"></div>
+    <button class="btn btn-primary" id="addBtn">+ Cut &amp; place board</button>
+
+    <div class="panel-title">Wood tone</div>
+    <div class="field">
+      <select id="tone">
+        <option value="pine" selected>Pine</option>
+        <option value="walnut">Walnut</option>
+        <option value="oak">Oak</option>
+        <option value="cherry">Cherry</option>
+        <option value="paint">Painted (sage)</option>
+      </select>
+    </div>
+
+    <div class="panel-title">Boards in scene <span id="count" style="color:var(--rust)"></span></div>
+    <div id="partsList"><div class="empty">No boards yet. Cut one above.</div></div>
+
+    <div class="panel-title">Project</div>
+    <button class="btn btn-primary" id="genBtn">Build schematic →</button>
+    <div class="row">
+      <button class="btn btn-ghost btn-sm" id="saveBtn">Save</button>
+      <button class="btn btn-ghost btn-sm" id="loadBtn">Load</button>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="clearBtn" style="margin-top:6px">Clear all</button>
+  </aside>
+
+  <main>
+    <div id="canvas-wrap"></div>
+    <div class="toolbar">
+      <button class="tbtn active" data-mode="move" id="mMove">⤧ Move</button>
+      <button class="tbtn" data-mode="rotate" id="mRotate">⟳ Rotate</button>
+      <button class="tbtn" data-mode="orbit" id="mOrbit">◎ Orbit</button>
+      <button class="tbtn" id="dupBtn" disabled>⧉ Duplicate</button>
+      <button class="tbtn" id="snapBtn">⊞ Snap: ½″</button>
+    </div>
+    <div id="inspector">
+      <h3 id="inspName">Board</h3>
+      <div class="insp-row"><span>Size T×W×L</span><span class="insp-dim" id="inspSize"></span></div>
+      <div class="insp-row"><span>Rotate Y</span>
+        <div class="nudge"><button data-rot="-90">⟲</button><button data-rot="90">⟳</button></div></div>
+      <div class="insp-row"><span>Rotate X</span>
+        <div class="nudge"><button data-rotx="-90">⤣</button><button data-rotx="90">⤤</button></div></div>
+      <div class="insp-row"><span>Rotate Z</span>
+        <div class="nudge"><button data-rotz="-90">↺</button><button data-rotz="90">↻</button></div></div>
+      <div class="insp-row"><span>Height</span>
+        <div class="nudge"><button data-up="-1">▼</button><button data-up="1">▲</button></div></div>
+      <button class="btn btn-ghost btn-sm" id="dropBtn" style="margin-top:8px">⤓ Drop to floor</button>
+    </div>
+    <div class="hint">click a board to select · drag to move · scroll zoom · R rotates · Del removes</div>
+  </main>
+
+  <div id="schematic"><div class="sch-inner" id="schInner"></div></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js" }}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+class Orbit{
+  constructor(cam,dom){
+    this.cam=cam;this.dom=dom;this.target=new THREE.Vector3(0,8,0);
+    this.r=70;this.theta=0.9;this.phi=1.05;this.enabled=true;this.update();
+    this._d=false;this._p=false;this.px=0;this.py=0;
+  }
+  down(e){ if(!this.enabled&&e.button===0) {} 
+    if(e.button===0){this._d=true;} else if(e.button===2){this._p=true;}
+    this.px=e.clientX;this.py=e.clientY; }
+  move(e){
+    if(!this._d&&!this._p)return;
+    const dx=e.clientX-this.px,dy=e.clientY-this.py;this.px=e.clientX;this.py=e.clientY;
+    if(this._d){this.theta-=dx*0.008;this.phi=Math.max(0.12,Math.min(1.55,this.phi-dy*0.008));}
+    else if(this._p){
+      const right=new THREE.Vector3().setFromMatrixColumn(this.cam.matrix,0);
+      const up=new THREE.Vector3().setFromMatrixColumn(this.cam.matrix,1);
+      this.target.addScaledVector(right,-dx*this.r*0.0015);
+      this.target.addScaledVector(up,dy*this.r*0.0015);
+    }
+    this.update();
+  }
+  up(){this._d=this._p=false;}
+  zoom(d){this.r=Math.max(15,Math.min(220,this.r*(1+d*0.0012)));this.update();}
+  update(){
+    const s=Math.sin(this.phi);
+    this.cam.position.set(
+      this.target.x+this.r*s*Math.sin(this.theta),
+      this.target.y+this.r*Math.cos(this.phi),
+      this.target.z+this.r*s*Math.cos(this.theta));
+    this.cam.lookAt(this.target);
+  }
+}
+
+const wrap=document.getElementById('canvas-wrap');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xefe7d4);
+const cam=new THREE.PerspectiveCamera(45,1,0.1,3000);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+const orbit=new Orbit(cam,renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xfff4dd,0x8a7a5a,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,1.05);
+sun.position.set(50,90,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera;sc.left=-100;sc.right=100;sc.top=100;sc.bottom=-100;sc.far=350;
+scene.add(sun);
+
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800),
+  new THREE.MeshStandardMaterial({color:0xe2d7bd,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+scene.add(new THREE.GridHelper(800,160,0xc9b083,0xd8ccb0));
+
+const TONES={pine:0xd9bd84,walnut:0x5a3c25,oak:0xc9a877,cherry:0x8a4a32,paint:0x6f7d5c};
+const boards=[];
+let selected=null,snap=0.5,mode='move';
+
+function makeMesh(thick,wide,length,tone){
+  const geo=new THREE.BoxGeometry(length,thick,wide);
+  const mat=new THREE.MeshStandardMaterial({color:TONES[tone],roughness:0.72,metalness:0.02});
+  const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;
+  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({color:0x3a2c1c,transparent:true,opacity:0.35}));
+  m.add(edges);return m;
+}
+function trim(n){return (Math.round(n*100)/100).toString();}
+function nominal(t,w){
+  const map={'1.5,3.5':'2×4','1.5,5.5':'2×6','1.5,7.25':'2×8','0.75,3.5':'1×4',
+    '0.75,5.5':'1×6','0.75,11.25':'1×12','1.5,1.5':'2×2'};
+  return map[`${t},${w}`]||`${trim(t)}×${trim(w)}`;
+}
+function boardName(t,w,l){return `${nominal(t,w)} @ ${trim(l)}"`;}
+
+function addBoard(thick,wide,length,tone,pos,rot){
+  const m=makeMesh(thick,wide,length,tone);
+  const px=pos?pos.x:(boards.length%4)*6-9;
+  const pz=pos?pos.z:Math.floor(boards.length/4)*6-6;
+  m.position.set(px,pos?pos.y:thick/2,pz);
+  if(rot)m.rotation.set(rot.x,rot.y,rot.z);
+  scene.add(m);
+  const b={mesh:m,thick,wide,length,tone,name:boardName(thick,wide,length)};
+  m.userData.board=b;boards.push(b);refreshList();select(b);return b;
+}
+
+function select(b){
+  if(selected)setHighlight(selected,false);
+  selected=b;
+  if(b){setHighlight(b,true);showInspector(b);}else hideInspector();
+  refreshListSel();
+  document.getElementById('dupBtn').disabled=!b;
+}
+function setHighlight(b,on){
+  b.mesh.material.emissive=new THREE.Color(on?0xa8442a:0x000000);
+  b.mesh.material.emissiveIntensity=on?0.35:0;
+}
+function showInspector(b){
+  const i=document.getElementById('inspector');i.classList.add('show');
+  document.getElementById('inspName').textContent=b.name;
+  document.getElementById('inspSize').textContent=`${trim(b.thick)}×${trim(b.wide)}×${trim(b.length)}"`;
+}
+function hideInspector(){document.getElementById('inspector').classList.remove('show');}
+
+function refreshList(){
+  const el=document.getElementById('partsList');
+  document.getElementById('count').textContent=boards.length?`(${boards.length})`:'';
+  if(!boards.length){el.innerHTML='<div class="empty">No boards yet. Cut one above.</div>';return;}
+  el.innerHTML='';
+  boards.forEach(b=>{
+    const d=document.createElement('div');
+    d.className='part-item'+(b===selected?' sel':'');
+    const hex='#'+TONES[b.tone].toString(16).padStart(6,'0');
+    d.innerHTML=`<span class="sw" style="background:${hex}"></span><span class="nm">${b.name}</span><button class="dl" title="Delete">×</button>`;
+    d.addEventListener('click',e=>{if(e.target.classList.contains('dl')){removeBoard(b);}else select(b);});
+    el.appendChild(d);
+  });
+}
+function refreshListSel(){
+  document.querySelectorAll('.part-item').forEach((el,i)=>el.classList.toggle('sel',boards[i]===selected));
+}
+function removeBoard(b){
+  scene.remove(b.mesh);boards.splice(boards.indexOf(b),1);
+  if(selected===b)select(null);refreshList();
+}
+
+const ray=new THREE.Raycaster();const mouse=new THREE.Vector2();
+const dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+let dragging=false,dragOffset=new THREE.Vector3();
+let rotating=false,rotStartX=0,rotStartAngle=0;
+
+function setMouse(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-r.left)/r.width)*2-1;
+  mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+}
+function pick(){ray.setFromCamera(mouse,cam);
+  const hits=ray.intersectObjects(boards.map(b=>b.mesh),false);return hits.length?hits[0]:null;}
+
+renderer.domElement.addEventListener('mousedown',e=>{
+  setMouse(e);
+  if(mode==='orbit'){orbit.down(e);return;}
+  const hit=pick();
+  if(e.button===0&&hit){
+    const b=hit.object.userData.board;select(b);
+    if(mode==='move'){
+      dragging=true;dragPlane.constant=-b.mesh.position.y;
+      ray.setFromCamera(mouse,cam);
+      const p=new THREE.Vector3();ray.ray.intersectPlane(dragPlane,p);
+      dragOffset.copy(b.mesh.position).sub(p);
+    }else if(mode==='rotate'){rotating=true;rotStartX=e.clientX;rotStartAngle=b.mesh.rotation.y;}
+  }else if(e.button===0&&!hit){select(null);orbit.down(e);}
+  else{orbit.down(e);}
+});
+window.addEventListener('mousemove',e=>{
+  if(dragging&&selected){
+    setMouse(e);ray.setFromCamera(mouse,cam);
+    const p=new THREE.Vector3();ray.ray.intersectPlane(dragPlane,p);p.add(dragOffset);
+    selected.mesh.position.x=snap?Math.round(p.x/snap)*snap:p.x;
+    selected.mesh.position.z=snap?Math.round(p.z/snap)*snap:p.z;
+  }else if(rotating&&selected){
+    const da=(e.clientX-rotStartX)*0.01;let a=rotStartAngle+da;
+    if(snap){const step=Math.PI/12;a=Math.round(a/step)*step;}
+    selected.mesh.rotation.y=a;
+  }else{orbit.move(e);}
+});
+window.addEventListener('mouseup',()=>{dragging=false;rotating=false;orbit.up();});
+renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();orbit.zoom(e.deltaY);},{passive:false});
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+
+document.querySelectorAll('[data-rot]').forEach(b=>b.addEventListener('click',()=>{
+  if(selected)selected.mesh.rotation.y+=THREE.MathUtils.degToRad(+b.dataset.rot);}));
+document.querySelectorAll('[data-rotx]').forEach(b=>b.addEventListener('click',()=>{
+  if(selected)selected.mesh.rotation.x+=THREE.MathUtils.degToRad(+b.dataset.rotx);}));
+document.querySelectorAll('[data-rotz]').forEach(b=>b.addEventListener('click',()=>{
+  if(selected)selected.mesh.rotation.z+=THREE.MathUtils.degToRad(+b.dataset.rotz);}));
+document.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{
+  if(!selected)return;const step=snap||0.5;
+  selected.mesh.position.y=Math.max(0,selected.mesh.position.y+(+b.dataset.up)*step);}));
+document.getElementById('dropBtn').addEventListener('click',()=>{
+  if(!selected)return;
+  const box=new THREE.Box3().setFromObject(selected.mesh);
+  selected.mesh.position.y-=box.min.y;});
+
+function setMode(m){mode=m;
+  document.querySelectorAll('.tbtn[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
+  orbit.enabled=(m==='orbit');}
+document.querySelectorAll('.tbtn[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.getElementById('dupBtn').addEventListener('click',()=>{
+  if(!selected)return;const b=selected;
+  addBoard(b.thick,b.wide,b.length,b.tone,
+    {x:b.mesh.position.x+4,y:b.mesh.position.y,z:b.mesh.position.z+4},
+    {x:b.mesh.rotation.x,y:b.mesh.rotation.y,z:b.mesh.rotation.z});});
+const snaps=[0,0.25,0.5,1];let snapIdx=2;
+document.getElementById('snapBtn').addEventListener('click',()=>{
+  snapIdx=(snapIdx+1)%snaps.length;snap=snaps[snapIdx];
+  document.getElementById('snapBtn').textContent='⊞ Snap: '+(snap?snap+'″':'off');});
+
+const profileSel=document.getElementById('profile');
+const customDims=document.getElementById('customDims');
+const lengthSlider=document.getElementById('length');
+function currentDims(){
+  if(profileSel.value==='custom')
+    return [parseFloat(document.getElementById('cThick').value)||1.5,
+            parseFloat(document.getElementById('cWide').value)||3.5];
+  return profileSel.value.split(',').map(Number);
+}
+function updatePreview(){
+  const [t,w]=currentDims();const l=parseFloat(lengthSlider.value);
+  document.getElementById('lenVal').textContent=l+'″';
+  document.getElementById('stockPrev').innerHTML=`<b>${nominal(t,w)}</b> · ${trim(t)}″ × ${trim(w)}″ × <b>${l}″</b>`;
+}
+profileSel.addEventListener('change',()=>{customDims.style.display=profileSel.value==='custom'?'flex':'none';updatePreview();});
+['cThick','cWide'].forEach(id=>document.getElementById(id).addEventListener('input',updatePreview));
+lengthSlider.addEventListener('input',updatePreview);
+document.getElementById('addBtn').addEventListener('click',()=>{
+  const [t,w]=currentDims();const l=parseFloat(lengthSlider.value);
+  addBoard(t,w,l,document.getElementById('tone').value);});
+
+document.getElementById('clearBtn').addEventListener('click',()=>{
+  if(!boards.length)return;
+  if(confirm('Remove all boards?'))[...boards].forEach(removeBoard);});
+let saveData=null;
+document.getElementById('saveBtn').addEventListener('click',()=>{
+  saveData=boards.map(b=>({thick:b.thick,wide:b.wide,length:b.length,tone:b.tone,
+    pos:{x:b.mesh.position.x,y:b.mesh.position.y,z:b.mesh.position.z},
+    rot:{x:b.mesh.rotation.x,y:b.mesh.rotation.y,z:b.mesh.rotation.z}}));
+  const s=document.getElementById('saveBtn');s.textContent='Saved ✓';
+  setTimeout(()=>s.textContent='Save',1200);});
+document.getElementById('loadBtn').addEventListener('click',()=>{
+  if(!saveData){alert('Nothing saved yet this session.');return;}
+  [...boards].forEach(removeBoard);
+  saveData.forEach(d=>addBoard(d.thick,d.wide,d.length,d.tone,d.pos,d.rot));select(null);});
+
+function round16(n){return Math.round(n*16)/16;}
+function aggregate(){
+  const map={};
+  boards.forEach(b=>{
+    const key=`${b.thick}|${b.wide}|${round16(b.length)}`;
+    if(!map[key])map[key]={thick:b.thick,wide:b.wide,length:b.length,tone:b.tone,qty:0};
+    map[key].qty++;});
+  return Object.values(map).sort((a,b)=>b.length-a.length);
+}
+function estimateStock(rows){
+  const STICK=96;const byProfile={};
+  rows.forEach(r=>{const key=`${r.thick},${r.wide}`;
+    (byProfile[key]=byProfile[key]||[]).push(...Array(r.qty).fill(r.length));});
+  let out='';
+  for(const key in byProfile){
+    const lens=byProfile[key].filter(l=>l<=STICK).sort((a,b)=>b-a);
+    const over=byProfile[key].filter(l=>l>STICK).length;
+    const bins=[];
+    lens.forEach(l=>{let bi=bins.findIndex(b=>b+l<=STICK);
+      if(bi>=0)bins[bi]+=l;else bins.push(l);});
+    const [t,w]=key.split(',').map(Number);
+    out+=`<tr><td class="qty">${bins.length+over}×</td><td>${nominal(t,w)} — 8ft stick</td></tr>`;
+  }
+  return out||'<tr><td>—</td></tr>';
+}
+function renderSchematic(){
+  const rows=aggregate();let totalLin=0;
+  const tr=rows.map(r=>{totalLin+=r.length*r.qty;
+    const hex='#'+TONES[r.tone].toString(16).padStart(6,'0');
+    return `<tr><td class="qty">${r.qty}×</td>
+      <td><span class="swatch" style="background:${hex}"></span>${nominal(r.thick,r.wide)}</td>
+      <td>${trim(r.thick)} × ${trim(r.wide)}</td><td>${trim(round16(r.length))}″</td></tr>`;}).join('');
+  document.getElementById('schInner').innerHTML=`
+    <div class="sch-head">Cut List</div>
+    <div class="sch-sub">your design · ${boards.length} boards</div>
+    <div class="summary">
+      <div><span>Total boards</span><b>${boards.length}</b></div>
+      <div><span>Unique cuts</span><b>${rows.length}</b></div>
+      <div><span>Total cut length</span><b>${(totalLin/12).toFixed(1)} ft</b></div>
+    </div>
+    <div class="sch-block"><h4>Cut list</h4>
+      <table class="cut-table">
+        <thead><tr><th>Qty</th><th>Stock</th><th>T × W</th><th>Length</th></tr></thead>
+        <tbody>${tr||'<tr><td colspan=4>No boards.</td></tr>'}</tbody></table></div>
+    <div class="sch-block"><h4>Lumber to buy</h4>
+      <table class="cut-table"><tbody>${estimateStock(rows)}</tbody></table></div>
+    <div class="sch-block"><h4>Notes</h4>
+      <ol><li>Dimensions are finished sizes in inches.</li>
+      <li>Buying estimate packs cuts into 96″ boards; add one for kerf/error.</li>
+      <li>Label each piece as you cut to match your layout.</li></ol></div>
+    <button class="btn btn-primary" id="printBtn2" style="margin-top:8px">Print / save PDF</button>`;
+  document.getElementById('printBtn2').addEventListener('click',printSchematic);
+}
+function printSchematic(){
+  const html=document.getElementById('schInner').innerHTML.replace(/<button[\s\S]*?<\/button>/,'');
+  const w=window.open('','_blank');
+  w.document.write(`<html><head><title>Sawhorse Cut List</title>
+    <style>body{font-family:Georgia,serif;max-width:600px;margin:40px auto;padding:0 20px}
+    table{width:100%;border-collapse:collapse;margin-bottom:16px}
+    th,td{text-align:left;padding:6px;border-bottom:1px solid #ccc}
+    .summary div{display:flex;justify-content:space-between}h4{margin-top:20px}</style>
+    </head><body>${html}</body></html>`);
+  w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+document.getElementById('genBtn').addEventListener('click',()=>{
+  document.getElementById('schematic').classList.add('open');renderSchematic();onResize();});
+
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if((e.key==='Delete'||e.key==='Backspace')&&selected)removeBoard(selected);
+  if(e.key==='r'&&selected)selected.mesh.rotation.y+=Math.PI/2;
+  if(e.key==='g')setMode('move');
+  if(e.key==='o')setMode('orbit');});
+
+function onResize(){
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  cam.aspect=w/h;cam.updateProjectionMatrix();
+  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
+window.addEventListener('resize',onResize);
+(function loop(){requestAnimationFrame(loop);renderer.render(scene,cam);})();
+
+updatePreview();onResize();
+</script>
+</body>
+</html>
